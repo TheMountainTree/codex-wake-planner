@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SRC="/root/cliproxy/plugin-src/codex-wake-planner"
-OUT="/root/cliproxy/plugins/linux/amd64"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="${SRC:-${SCRIPT_DIR}}"
+OUT="${OUT:-${SCRIPT_DIR}/dist}"
+mkdir -p "${OUT}"
 VER="$(sed -n 's/.*pluginVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${SRC}/config.go" | head -n1)"
 if [[ -z "${VER}" ]]; then
   echo "Failed to parse pluginVersion from config.go" >&2
@@ -15,7 +17,7 @@ docker run --rm \
   -w /src \
   golang:1.24-bookworm \
   sh -c "go test -v ./... && CGO_ENABLED=1 go build -buildmode=c-shared -ldflags='-s -w' -o /out/${TMP_NAME} ."
-rm -f "${OUT}/.codex-wake-planner-v${VER}.h" "${OUT}/codex-wake-planner.h"
+rm -f "${OUT}/.codex-wake-planner-v${VER}.h" "${OUT}/.codex-wake-planner-v${VER}.so.h" "${OUT}/codex-wake-planner.h"
 chmod 644 "${OUT}/${TMP_NAME}"
 mv -f "${OUT}/${TMP_NAME}" "${OUT}/${FINAL_NAME}"
 ls -la "${OUT}/${FINAL_NAME}"

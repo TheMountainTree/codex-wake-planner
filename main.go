@@ -159,8 +159,8 @@ func handleMethod(method string, raw []byte) ([]byte, error) {
 				"metadata": map[string]any{
 					"Name":             "Codex Wake Planner",
 					"Version":          pluginVersion,
-					"Author":           "MainBot",
-					"GitHubRepository": "https://example.invalid/codex-wake-planner",
+					"Author":           "TheMountainTree",
+					"GitHubRepository": "https://github.com/TheMountainTree/codex-wake-planner",
 					"ConfigFields":     []any{},
 				},
 				"capabilities": map[string]any{

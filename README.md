@@ -46,13 +46,17 @@ chmod +x build.sh
 ./build.sh
 ```
 
-脚本会先运行 `go test -v ./...`，再以 `CGO_ENABLED=1 go build -buildmode=c-shared -ldflags='-s -w'` 编译至临时文件并原子重命名为：
+脚本会先运行 `go test -v ./...`，再以 `CGO_ENABLED=1 go build -buildmode=c-shared -ldflags='-s -w'` 编译至临时文件并原子重命名。默认输出路径为 `./dist/codex-wake-planner-v<version>.so`；也可通过 `SRC` / `OUT` 环境变量指定部署目录：
 
-```text
-/root/cliproxy/plugins/linux/amd64/codex-wake-planner-v<version>.so
+```bash
+OUT=/path/to/cliproxy/plugins/linux/amd64 ./build.sh
 ```
 
 CPA 检测到 `config.yaml` 内容变化并执行配置重载时，会自动加载更高版本的 `.so` 插件并退役旧版本。
+
+## 开源协议 / License
+
+本项目采用 **MIT + NO CLAUDE License (MITNC-1.0)**（`LicenseRef-MITNC-1.0`），详见 [LICENSE](./LICENSE)。
 
 ## 安全说明
 
