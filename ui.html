@@ -1,0 +1,1536 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Codex 定时唤醒规划</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --line: #dbe4f0;
+      --line-strong: #bfcfe5;
+      --text: #0f172a;
+      --muted: #5b6b82;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #93c5fd;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fcd34d;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --red-border: #fca5a5;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 40px;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .brand-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--muted);
+    }
+    .pill.blue { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue-dark); }
+    .pill.amber { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+    .pill.red { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      appearance: none;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: var(--blue-soft); border-color: var(--blue-border); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+    button.sm { padding: 4px 9px; font-size: 12px; }
+    button.danger { color: var(--red); border-color: var(--red-border); }
+    button.danger:hover { background: var(--red-soft); }
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch {
+      appearance: none;
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      border: 1px solid #94a3b8;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      margin: 0;
+    }
+    .switch::before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .switch:checked { background: var(--blue); border-color: var(--blue); }
+    .switch:checked::before { transform: translateX(18px); }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+    @media (max-width: 780px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    input[type="text"], input[type="password"], input[type="number"], input[type="time"], textarea, select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: 2px solid var(--blue-border);
+      outline-offset: 0;
+      border-color: var(--blue);
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    .input-row { display: flex; gap: 6px; align-items: center; }
+    .input-row input { flex: 1; }
+    .notice {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--blue-border);
+      background: var(--blue-soft);
+      color: var(--blue-dark);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .notice.error { border-color: var(--red-border); background: var(--red-soft); color: var(--red); }
+    .notice.amber { border-color: var(--amber-border); background: var(--amber-soft); color: var(--amber); }
+    .hidden { display: none !important; }
+    .auth-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .auth-bar input { max-width: 300px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+    /* 24h timeline */
+    .timeline-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #fcfdff;
+      overflow-x: auto;
+    }
+    .tl-inner { min-width: 640px; }
+    .tl-axis {
+      display: grid;
+      grid-template-columns: 180px 1fr 120px;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .tl-ticks {
+      position: relative;
+      height: 18px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .tl-ticks span {
+      position: absolute;
+      transform: translateX(-50%);
+      top: 0;
+    }
+    .tl-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 120px;
+      gap: 10px;
+      align-items: center;
+      margin: 8px 0;
+    }
+    .tl-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tl-track {
+      position: relative;
+      height: 24px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .tl-work {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 37.5%;
+      width: 37.5%;
+      background: rgba(37, 99, 235, 0.12);
+      border-left: 1px dashed var(--blue);
+      border-right: 1px dashed var(--blue);
+    }
+    .tl-seg {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      background: #fff;
+      border: 1.5px solid var(--blue);
+      border-radius: 4px;
+      font-size: 10px;
+      color: var(--blue-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0 3px;
+    }
+    .tl-seg.alt { background: var(--blue-soft); }
+    .tl-seg.projected {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1.5px dashed var(--blue-border);
+      color: var(--muted);
+    }
+    .tl-pin {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--blue-dark);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .tl-pin::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -3px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--blue-dark);
+      border: 1.5px solid #fff;
+    }
+    .batch-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 1px dashed var(--blue-border);
+      border-radius: 8px;
+      background: var(--blue-soft);
+    }
+    .batch-bar input[type="text"] { max-width: 310px; }
+    .batch-bar input[type="time"] { width: 112px; }
+    .model-select { min-width: 155px; max-width: 210px; }
+    .tl-count {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--blue-dark);
+    }
+    .tl-count.warn { color: var(--amber); }
+    /* table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: #f8fafc;
+      white-space: nowrap;
+    }
+    .acct-name { font-weight: 600; word-break: break-all; }
+    .acct-sub { font-size: 11.5px; color: var(--muted); word-break: break-all; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 6px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      color: var(--blue-dark);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .chip button {
+      border: none;
+      background: transparent;
+      color: var(--blue-dark);
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .weekday-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .wd-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--muted);
+    }
+    .wd-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    .test-res { font-size: 12.5px; margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Auth unlock bar (only shown if CPA key is not detected) -->
+    <section id="authCard" class="card hidden">
+      <div class="card-head">
+        <h2 class="card-title">解锁插件管理界面</h2>
+        <span class="muted">未在浏览器中检测到 CPA 管理密钥（请手动输入一次以访问插件接口）</span>
+      </div>
+      <div class="auth-bar">
+        <input id="panelMgmtKey" type="password" placeholder="输入 CPA 管理密钥 (Management Key)">
+        <button id="btnUnlock" class="primary">解锁并加载</button>
+      </div>
+    </section>
+
+    <div id="noticeBar" class="notice hidden">
+      <span id="noticeText"></span>
+      <button class="sm" onclick="hideNotice()">关闭</button>
+    </div>
+
+    <!-- Header -->
+    <section class="card">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-row">
+            <h1>Codex 定时唤醒规划</h1>
+            <span id="statusBadge" class="pill">未启用</span>
+            <span id="verBadge" class="pill">v0.1.0</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">
+            通过本机或指定 CPA 的 <span class="mono">/v1/responses</span> 代理发送极小自然请求，不直连 OpenAI · 服务端时间：<span id="serverTime" class="mono">--</span>（<span id="tzLabel">Asia/Shanghai</span>）
+          </div>
+        </div>
+        <div class="actions">
+          <label class="switch-wrap">
+            <input id="cfgEnabled" type="checkbox" class="switch">
+            <span>启用自动调度</span>
+          </label>
+          <button id="btnRefresh">刷新状态</button>
+          <button id="btnSave" class="primary">保存配置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Connection settings -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">连接配置（手动填入）</h2>
+          <div class="muted">留空 API Base URL 时默认使用管理 URL；密钥保存时留空表示保持原有密钥不变。</div>
+        </div>
+        <button id="btnTest">测试连接并拉取账号/模型</button>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="cfgMgmtURL">管理 URL (Management URL)</label>
+          <input id="cfgMgmtURL" type="text" placeholder="http://127.0.0.1:8317">
+        </div>
+        <div class="field">
+          <label for="cfgMgmtKey">
+            <span>管理密钥 (Management Key)</span>
+            <span id="mgmtKeyStatus" class="pill">未配置</span>
+          </label>
+          <div class="input-row">
+            <input id="cfgMgmtKey" type="password" placeholder="输入新的管理密钥（留空保留已存）">
+            <button id="btnFillCpaKey" type="button" class="sm" title="使用当前 CPA 管理中心已登录的密钥">填入当前</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cfgApiURL">API Base URL（可选，默认同管理 URL）</label>
+          <input id="cfgApiURL" type="text" placeholder="留空默认同管理 URL，例如 http://127.0.0.1:8317">
+        </div>
+        <div class="field">
+          <label for="cfgApiKey">
+            <span>API Key（调用 /v1/responses 用）</span>
+            <span id="apiKeyStatus" class="pill">未配置</span>
+          </label>
+          <input id="cfgApiKey" type="password" placeholder="输入 CPA access api-key（留空保留已存）">
+        </div>
+      </div>
+      <div id="testResult" class="test-res hidden"></div>
+    </section>
+
+    <!-- Timeline & Presets -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">24 小时周期覆盖预览（09:00–18:00 工作时段）</h2>
+          <div class="muted">蓝点+实线框为已配置触发周期，虚线浅框为推算后续周期（未设兜底触发点）；虚线蓝区为 09:00–18:00。</div>
+        </div>
+        <div class="presets">
+          <button type="button" class="sm" onclick="applyPreset('stagger')">3号错峰三周期+兜底 (05:15/06:15/07:15起)</button>
+          <button type="button" class="sm" onclick="applyPreset('all0630')">全部 06:30</button>
+          <button type="button" class="sm" onclick="applyPreset('all0700')">全部 07:00</button>
+          <button type="button" class="sm" onclick="applyPreset('triple')">早+午+晚兜底 (06:00, 11:05, 16:05)</button>
+        </div>
+      </div>
+      <div class="batch-bar">
+        <span class="muted" style="font-weight:600;color:var(--blue-dark);">手动批量设置触发时间点：</span>
+        <input id="batchCustomTimes" type="text" placeholder="如 06:15 或 06:15, 11:20, 16:25">
+        <input id="batchTimePicker" type="time" value="06:15" title="选择时间点并追加到输入框">
+        <button id="btnBatchReplace" type="button" class="sm primary">覆盖应用到全部账号</button>
+        <button id="btnBatchAppend" type="button" class="sm">追加到全部账号</button>
+      </div>
+      <div class="timeline-box">
+        <div class="tl-inner">
+          <div class="tl-axis">
+            <span class="muted">账号</span>
+            <div class="tl-ticks">
+              <span style="left:0%">00:00</span>
+              <span style="left:12.5%">03:00</span>
+              <span style="left:25%">06:00</span>
+              <span style="left:37.5%;color:#1d4ed8;font-weight:600">09:00</span>
+              <span style="left:50%">12:00</span>
+              <span style="left:62.5%">15:00</span>
+              <span style="left:75%;color:#1d4ed8;font-weight:600">18:00</span>
+              <span style="left:87.5%">21:00</span>
+              <span style="left:100%">24:00</span>
+            </div>
+            <span class="muted" style="text-align:right">9–18 覆盖</span>
+          </div>
+          <div id="timelineRows"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Per-account schedule -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">各 Codex 账号唤醒计划</h2>
+<div class="muted">使用 CPA 原生凭据绑定。宿主可能在同一账号重试。请求结果与窗口观测分开记录，窗口变化无法单独证明归因。</div>
+        </div>
+        <div class="input-row">
+          <button id="btnRestoreHidden" type="button" class="sm hidden">恢复已移除账号 (0)</button>
+          <input id="manualAuthID" type="text" placeholder="手动添加 auth_id (可选)" style="width:220px;">
+          <button id="btnAddManualAcct" type="button" class="sm">添加账号</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:52px">启用</th>
+              <th style="width:19%">账号</th>
+              <th style="width:12%">实时额度</th>
+              <th style="width:185px">唤醒模型</th>
+              <th>每日唤醒时间 (HH:MM)</th>
+              <th style="width:130px">下次预计触发</th>
+              <th style="width:190px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="accountsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Anti-risk-control settings -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">防风控与触发参数</h2>
+        <span class="muted">启用后不会补发今天已经过去的时间槽</span>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label for="cfgTimezone">时区</label>
+          <input id="cfgTimezone" type="text" placeholder="Asia/Shanghai">
+        </div>
+        <div class="field">
+          <label for="cfgModelSelect">默认唤醒模型</label>
+          <div class="input-row">
+            <select id="cfgModelSelect"></select>
+            <button id="btnFetchModels" type="button" class="sm">拉取模型</button>
+          </div>
+          <input id="cfgModelCustom" type="text" class="hidden" placeholder="输入自定义模型 ID" style="margin-top:4px;">
+        </div>
+        <div class="field">
+          <label for="cfgMinWeekly">周额度低于此值跳过 (%)</label>
+          <input id="cfgMinWeekly" type="number" min="0" max="100" step="1">
+        </div>
+        <div class="field">
+          <label for="cfgJitterMin">随机抖动最小（分钟）</label>
+          <input id="cfgJitterMin" type="number" min="0" max="60" step="1">
+        </div>
+        <div class="field">
+          <label for="cfgJitterMax">随机抖动最大（分钟）</label>
+          <input id="cfgJitterMax" type="number" min="0" max="60" step="1">
+        </div>
+        <div class="field">
+          <label for="cfgMinGap">账号间最小间隔（分钟）</label>
+          <input id="cfgMinGap" type="number" min="0" max="60" step="1">
+        </div>
+      </div>
+
+      <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:14px;">
+        <div class="weekday-group">
+          <span class="muted" style="margin-right:4px;">生效星期：</span>
+          <div id="weekdayButtons" class="weekday-group"></div>
+          <button type="button" class="sm" onclick="setWeekdays([0,1,2,3,4,5,6])">每天</button>
+          <button type="button" class="sm" onclick="setWeekdays([1,2,3,4,5])">仅工作日</button>
+        </div>
+        <label class="switch-wrap" style="margin-left:auto;">
+          <input id="cfgOnlyLazy" type="checkbox" class="switch">
+          <span>仅在未激活懒窗口触发</span>
+        </label>
+      </div>
+
+      <div class="field" style="margin-top:14px;">
+        <label for="cfgPrompts">自然短提示词池（每行一条，触发时随机选一条）</label>
+        <textarea id="cfgPrompts"></textarea>
+      </div>
+    </section>
+
+    <!-- Execution logs -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">执行日志（最近 200 条）</h2>
+        <button id="btnClearLogs" type="button" class="sm danger">清空日志</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:148px">时间</th>
+              <th>账号</th>
+              <th style="width:74px">槽位</th>
+              <th style="width:110px">状态</th>
+              <th style="width:120px">模型</th>
+              <th style="width:72px">耗时</th>
+              <th>说明</th>
+            </tr>
+          </thead>
+          <tbody id="logsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PLUGIN_ID = 'codex-wake-planner';
+    const WEEKDAY_LABELS = [
+      { v: 1, label: '周一' },
+      { v: 2, label: '周二' },
+      { v: 3, label: '周三' },
+      { v: 4, label: '周四' },
+      { v: 5, label: '周五' },
+      { v: 6, label: '周六' },
+      { v: 0, label: '周日' }
+    ];
+
+    function computeApiRoot() {
+      const marker = '/v0/resource/plugins/' + PLUGIN_ID;
+      const idx = window.location.pathname.indexOf(marker);
+      const prefix = idx >= 0 ? window.location.pathname.slice(0, idx) : '';
+      return prefix + '/v0/management/plugins/' + PLUGIN_ID;
+    }
+    const API_ROOT = computeApiRoot();
+
+    function readCpaAuthKey() {
+      try {
+        const prefix = 'enc::v2::';
+        const saved = localStorage.getItem('cli-proxy-auth');
+        if (!saved || !saved.startsWith(prefix)) return '';
+        const mask = new TextEncoder().encode('cli-proxy-api-webui::secure-storage|' + location.host);
+        const raw = atob(saved.slice(prefix.length));
+        const bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i) ^ mask[i % mask.length];
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        const auth = parsed && parsed.state;
+        if (!auth || !auth.managementKey) return '';
+        return typeof auth.managementKey === 'string' ? auth.managementKey : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    let mgmtHeaderKey = readCpaAuthKey();
+    let state = {
+      config: {
+        enabled: false,
+        management_url: 'http://127.0.0.1:8317',
+        has_management_key: false,
+        management_key_hint: '',
+        api_base_url: '',
+        has_api_key: false,
+        api_key_hint: '',
+        timezone: 'Asia/Shanghai',
+        weekdays: [1, 2, 3, 4, 5],
+        model: 'gpt-5.6-luna',
+        jitter_min_minutes: 1,
+        jitter_max_minutes: 12,
+        min_account_gap_minutes: 2,
+        only_when_lazy: true,
+        min_weekly_percent: 5,
+        prompts: [],
+        accounts: {},
+        hidden_accounts: []
+      },
+      accounts: [],
+      models: [],
+      next_planned: {},
+      logs: [],
+      has_scheduler: false,
+      server_time: '--',
+      timezone: 'Asia/Shanghai'
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showNotice(text, kind) {
+      const bar = $('noticeBar');
+      bar.className = 'notice' + (kind ? ' ' + kind : '');
+      $('noticeText').textContent = text;
+    }
+    function hideNotice() {
+      $('noticeBar').className = 'notice hidden';
+    }
+
+    async function apiCall(path, options) {
+      if (!mgmtHeaderKey) {
+        $('authCard').classList.remove('hidden');
+        throw new Error('请先输入 CPA 管理密钥解锁界面');
+      }
+      const opts = options || {};
+      const headers = Object.assign({ 'X-Management-Key': mgmtHeaderKey }, opts.headers || {});
+      if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+      const resp = await fetch(API_ROOT + path, {
+        method: opts.method || 'GET',
+        headers,
+        cache: 'no-store',
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+      });
+      if (resp.status === 401 || resp.status === 403) {
+        $('authCard').classList.remove('hidden');
+        throw new Error('管理密钥验证失败 (HTTP ' + resp.status + ')');
+      }
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok && path !== '/trigger') {
+        throw new Error(data.error || ('请求失败 HTTP ' + resp.status));
+      }
+      $('authCard').classList.add('hidden');
+      return { ok: resp.ok, status: resp.status, data };
+    }
+
+    function allAccountIds() {
+      const hidden = new Set(state.config.hidden_accounts || []);
+      const set = new Set();
+      (state.accounts || []).forEach((a) => {
+        if (a.auth_id && !hidden.has(a.auth_id)) set.add(a.auth_id);
+      });
+      Object.keys(state.config.accounts || {}).forEach((id) => {
+        if (id && !hidden.has(id)) set.add(id);
+      });
+      return Array.from(set).sort();
+    }
+
+    function updateRestoreHiddenBtn() {
+      const btn = $('btnRestoreHidden');
+      if (!btn) return;
+      const n = (state.config.hidden_accounts || []).length;
+      btn.textContent = '恢复已移除账号 (' + n + ')';
+      btn.classList.toggle('hidden', n === 0);
+    }
+
+    function mergedAllModels() {
+      const seen = new Set();
+      const out = [];
+      (state.models || []).forEach((id) => {
+        const s = String(id || '').trim();
+        if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+      });
+      (state.accounts || []).forEach((a) => {
+        (a.available_models || []).forEach((id) => {
+          const s = String(id || '').trim();
+          if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+        });
+      });
+      return out;
+    }
+
+    function getGlobalModel() {
+      const sel = $('cfgModelSelect');
+      if (!sel) return state.config.model || 'gpt-5.6-luna';
+      if (sel.value === '__custom__') {
+        return ($('cfgModelCustom').value || '').trim() || 'gpt-5.6-luna';
+      }
+      return (sel.value || '').trim() || 'gpt-5.6-luna';
+    }
+
+    function deleteAccount(id) {
+      if (state.config.accounts) delete state.config.accounts[id];
+      const liveIds = new Set((state.accounts || []).map((a) => a.auth_id));
+      if (liveIds.has(id)) {
+        if (!Array.isArray(state.config.hidden_accounts)) state.config.hidden_accounts = [];
+        if (!state.config.hidden_accounts.includes(id)) {
+          state.config.hidden_accounts.push(id);
+          state.config.hidden_accounts.sort();
+        }
+      }
+      renderAccounts();
+      renderTimeline();
+      updateRestoreHiddenBtn();
+      showNotice('已移除账号 ' + id + '，请点击右上角「保存配置」生效。');
+    }
+
+    function restoreHiddenAccounts() {
+      state.config.hidden_accounts = [];
+      renderAccounts();
+      renderTimeline();
+      updateRestoreHiddenBtn();
+      showNotice('已恢复全部被移除的账号，请点击「保存配置」生效。');
+    }
+
+    function parseTimeList(raw) {
+      const cleaned = String(raw || '').replace(/：/g, ':').trim();
+      if (!cleaned) return { valid: [], invalid: [] };
+      const tokens = cleaned.split(/[\s,，;；]+/).filter(Boolean);
+      const valid = [];
+      const invalid = [];
+      const seen = new Set();
+      tokens.forEach((tok) => {
+        const m = tok.match(/^(\d{1,2}):(\d{1,2})$/);
+        if (!m) { invalid.push(tok); return; }
+        const h = parseInt(m[1], 10), min = parseInt(m[2], 10);
+        if (h < 0 || h > 23 || min < 0 || min > 59) { invalid.push(tok); return; }
+        const norm = String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+        if (!seen.has(norm)) { seen.add(norm); valid.push(norm); }
+      });
+      valid.sort();
+      return { valid, invalid };
+    }
+
+    function applyBatchTimes(mode) {
+      const ids = allAccountIds();
+      if (!ids.length) {
+        showNotice('请先测试连接拉取账号，或手动添加账号后再应用时间点。', 'amber');
+        return;
+      }
+      const raw = $('batchCustomTimes').value;
+      const parsed = parseTimeList(raw);
+      if (parsed.invalid.length) {
+        showNotice('存在无效时间点：' + parsed.invalid.join(', ') + '（格式应为 HH:MM）', 'error');
+        return;
+      }
+      if (!parsed.valid.length) {
+        showNotice('请先输入至少一个时间点，例如 06:15 或 06:15, 11:20。', 'amber');
+        return;
+      }
+      ids.forEach((id) => {
+        const entry = ensureAccountEntry(id);
+        entry.enabled = true;
+        if (mode === 'replace') {
+          entry.times = parsed.valid.slice();
+        } else {
+          const merged = new Set((entry.times || []).concat(parsed.valid));
+          entry.times = Array.from(merged).sort();
+        }
+      });
+      renderAccounts();
+      renderTimeline();
+      showNotice('已' + (mode === 'replace' ? '覆盖' : '追加') + '应用时间点 ' + parsed.valid.join(', ') + ' 到全部 ' + ids.length + ' 个账号，请点击「保存配置」生效。');
+    }
+
+    function accountMetaMap() {
+      const m = {};
+      (state.accounts || []).forEach((a) => { m[a.auth_id] = a; });
+      return m;
+    }
+
+    function shortAccountLabel(id, meta) {
+      if (meta && meta.email) return meta.email;
+      const m = String(id).match(/^codex-[a-f0-9]+-(.+?)(?:-(?:plus|team|pro|free))?\.json$/i);
+      return m ? m[1] : id;
+    }
+
+    function ensureAccountEntry(id) {
+      if (!state.config.accounts) state.config.accounts = {};
+      if (!state.config.accounts[id]) {
+        state.config.accounts[id] = { enabled: false, times: [] };
+      }
+      return state.config.accounts[id];
+    }
+
+    function fillFormFromState() {
+      const c = state.config;
+      $('cfgEnabled').checked = !!c.enabled;
+      $('verBadge').textContent = 'v' + (state.version || '0.1.0');
+      $('serverTime').textContent = state.server_time || '--';
+      $('tzLabel').textContent = state.timezone || c.timezone || 'Asia/Shanghai';
+      updateStatusBadge();
+
+      $('cfgMgmtURL').value = c.management_url || 'http://127.0.0.1:8317';
+      $('cfgApiURL').value = c.api_base_url || '';
+      $('mgmtKeyStatus').textContent = c.has_management_key ? ('已配置 ' + (c.management_key_hint || '')) : '未配置';
+      $('mgmtKeyStatus').className = 'pill ' + (c.has_management_key ? 'blue' : 'amber');
+      $('apiKeyStatus').textContent = c.has_api_key ? ('已配置 ' + (c.api_key_hint || '')) : '未配置';
+      $('apiKeyStatus').className = 'pill ' + (c.has_api_key ? 'blue' : 'amber');
+
+      $('cfgTimezone').value = c.timezone || 'Asia/Shanghai';
+      $('cfgMinWeekly').value = c.min_weekly_percent != null ? c.min_weekly_percent : 5;
+      $('cfgJitterMin').value = c.jitter_min_minutes != null ? c.jitter_min_minutes : 1;
+      $('cfgJitterMax').value = c.jitter_max_minutes != null ? c.jitter_max_minutes : 12;
+      $('cfgMinGap').value = c.min_account_gap_minutes != null ? c.min_account_gap_minutes : 2;
+      $('cfgOnlyLazy').checked = c.only_when_lazy !== false;
+      $('cfgPrompts').value = (c.prompts || []).join('\n');
+
+      renderGlobalModelSelect();
+      renderWeekdays();
+      renderAccounts();
+      renderTimeline();
+      updateRestoreHiddenBtn();
+      renderLogs();
+    }
+
+    function updateStatusBadge() {
+      const badge = $('statusBadge');
+      const on = $('cfgEnabled').checked;
+      badge.textContent = on ? '已启用' : '已暂停';
+      badge.className = 'pill ' + (on ? 'blue' : '');
+    }
+
+    function renderGlobalModelSelect() {
+      const sel = $('cfgModelSelect');
+      const customInput = $('cfgModelCustom');
+      if (!sel) return;
+      const cur = (state.config.model || 'gpt-5.6-luna').trim() || 'gpt-5.6-luna';
+      const list = mergedAllModels();
+      sel.innerHTML = '';
+      if (!list.includes(cur)) {
+        const optCur = document.createElement('option');
+        optCur.value = cur;
+        optCur.textContent = cur + (list.length ? ' (当前)' : ' (默认，点击拉取模型)');
+        sel.appendChild(optCur);
+      }
+      list.forEach((id) => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = id;
+        sel.appendChild(opt);
+      });
+      const optCustom = document.createElement('option');
+      optCustom.value = '__custom__';
+      optCustom.textContent = '自定义模型 ID...';
+      sel.appendChild(optCustom);
+      sel.value = cur;
+      customInput.classList.add('hidden');
+      customInput.value = cur;
+    }
+
+    function renderWeekdays() {
+      const wrap = $('weekdayButtons');
+      wrap.innerHTML = '';
+      const active = new Set(state.config.weekdays || []);
+      WEEKDAY_LABELS.forEach((d) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wd-btn' + (active.has(d.v) ? ' active' : '');
+        btn.textContent = d.label;
+        btn.onclick = () => {
+          const cur = new Set(state.config.weekdays || []);
+          if (cur.has(d.v)) cur.delete(d.v); else cur.add(d.v);
+          state.config.weekdays = Array.from(cur).sort();
+          renderWeekdays();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function setWeekdays(days) {
+      state.config.weekdays = days.slice().sort();
+      renderWeekdays();
+    }
+
+    function parseMinutes(hhmm) {
+      const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return -1;
+      const h = parseInt(m[1], 10), min = parseInt(m[2], 10);
+      if (h < 0 || h > 23 || min < 0 || min > 59) return -1;
+      return h * 60 + min;
+    }
+
+    function fmtMinutes(total) {
+      const wrapped = ((total % 1440) + 1440) % 1440;
+      const h = String(Math.floor(wrapped / 60)).padStart(2, '0');
+      const m = String(wrapped % 60).padStart(2, '0');
+      return h + ':' + m;
+    }
+
+    // Build effective 5h cycles for a day from configured wake times (plus natural 5h rollovers if only early slot set)
+    function computeCycles(times) {
+      const mins = (times || []).map(parseMinutes).filter((v) => v >= 0).sort((a, b) => a - b);
+      if (!mins.length) return [];
+      const segs = [];
+      let cursor = mins[0];
+      const usedStarts = new Set();
+      function pushSeg(start, projected) {
+        if (usedStarts.has(start) || start >= 1440) return;
+        usedStarts.add(start);
+        segs.push({ start, end: start + 300, projected: !!projected });
+      }
+      if (mins.length === 1) {
+        // First cycle is configured; subsequent 5h rollovers are projected previews only
+        pushSeg(cursor, false);
+        cursor += 300;
+        while (cursor < 1440) {
+          pushSeg(cursor, true);
+          cursor += 300;
+        }
+      } else {
+        mins.forEach((st) => pushSeg(st, false));
+        // Also continue from last configured point if it ends before 18:00
+        const lastEnd = segs.length ? segs[segs.length - 1].end : 1440;
+        if (lastEnd < 1080) pushSeg(lastEnd, true);
+      }
+      return segs;
+    }
+
+    function renderTimeline() {
+      const box = $('timelineRows');
+      const ids = allAccountIds();
+      const meta = accountMetaMap();
+      if (!ids.length) {
+        box.innerHTML = '<div class="muted" style="padding:8px 0;">尚未发现账号，请先填入管理 URL 和密钥后点击「测试连接并拉取账号/模型」。</div>';
+        return;
+      }
+      const workStart = 9 * 60;
+      const workEnd = 18 * 60;
+      box.innerHTML = ids.map((id) => {
+        const sched = ensureAccountEntry(id);
+        const label = shortAccountLabel(id, meta[id]);
+        const segs = sched.enabled ? computeCycles(sched.times) : [];
+        let overlapCount = 0;
+        const segHTML = segs.map((sg, idx) => {
+          const s = Math.max(0, sg.start);
+          const e = Math.min(1440, sg.end);
+          if (e <= s) return '';
+          if (sg.start < workEnd && sg.end > workStart) overlapCount++;
+          const left = (s / 1440) * 100;
+          const width = ((e - s) / 1440) * 100;
+          const segCls = sg.projected ? ' projected' : (idx % 2 ? ' alt' : '');
+          const segTitle = (sg.projected ? '推算后续周期（未设兜底触发点）' : '已配置唤醒周期 ') + fmtMinutes(sg.start) + ' - ' + fmtMinutes(sg.end);
+          return '<div class="tl-seg' + segCls + '" style="left:' + left.toFixed(2) + '%;width:' + width.toFixed(2) + '%;" title="' + esc(segTitle) + '">' + esc(fmtMinutes(sg.start) + '–' + fmtMinutes(Math.min(sg.end, 1440))) + '</div>';
+        }).join('');
+        const pinHTML = sched.enabled ? (sched.times || []).map((t) => {
+          const pm = parseMinutes(t);
+          if (pm < 0 || pm >= 1440) return '';
+          const left = (pm / 1440) * 100;
+          return '<div class="tl-pin" style="left:' + left.toFixed(2) + '%;" title="触发点 ' + esc(t) + '"></div>';
+        }).join('') : '';
+        const countTxt = !sched.enabled ? '未启用' : (overlapCount === 0 ? '无覆盖' : ('9–18 覆盖 ' + overlapCount + ' 周期'));
+        const countCls = (sched.enabled && overlapCount >= 3) ? 'tl-count' : 'tl-count warn';
+        return '<div class="tl-row">' +
+          '<div class="tl-label" title="' + esc(id) + '">' + esc(label) + '</div>' +
+          '<div class="tl-track"><div class="tl-work"></div>' + segHTML + pinHTML + '</div>' +
+          '<div class="' + countCls + '">' + esc(countTxt) + '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    function applyPreset(name) {
+      const ids = allAccountIds();
+      if (!ids.length) {
+        showNotice('请先测试连接拉取账号，或手动添加账号后再应用预设。', 'amber');
+        return;
+      }
+      const stagger = [
+        ['05:15', '10:30', '15:45'],
+        ['06:15', '11:30', '16:45'],
+        ['07:15', '12:30', '17:45']
+      ];
+      ids.forEach((id, idx) => {
+        const entry = ensureAccountEntry(id);
+        entry.enabled = true;
+        if (name === 'stagger') entry.times = stagger[idx % stagger.length].slice();
+        else if (name === 'all0630') entry.times = ['06:30'];
+        else if (name === 'all0700') entry.times = ['07:00'];
+        else if (name === 'triple') entry.times = ['06:00', '11:05', '16:05'];
+      });
+      renderAccounts();
+      renderTimeline();
+      if (name === 'stagger') {
+        showNotice('已填入错峰三周期兜底时间（建议保持「仅在未激活懒窗口触发」开启），请点击右上角「保存配置」生效。');
+      } else {
+        showNotice('已填入预设时间，请点击右上角「保存配置」生效。');
+      }
+    }
+
+    function renderAccounts() {
+      const tbody = $('accountsTbody');
+      const ids = allAccountIds();
+      const meta = accountMetaMap();
+      if (!ids.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;padding:18px;">暂无账号记录</td></tr>';
+        return;
+      }
+      const globalModel = getGlobalModel();
+      tbody.innerHTML = '';
+      ids.forEach((id) => {
+        const sched = ensureAccountEntry(id);
+        const info = meta[id];
+        const tr = document.createElement('tr');
+
+        // Enable toggle
+        const tdEn = document.createElement('td');
+        const sw = document.createElement('input');
+        sw.type = 'checkbox';
+        sw.className = 'switch';
+        sw.checked = !!sched.enabled;
+        sw.onchange = () => {
+          sched.enabled = sw.checked;
+          renderTimeline();
+        };
+        tdEn.appendChild(sw);
+
+        // Name
+        const tdName = document.createElement('td');
+        tdName.innerHTML = '<div class="acct-name">' + esc(shortAccountLabel(id, info)) + '</div>' +
+          '<div class="acct-sub mono">' + esc(id) + '</div>';
+
+        // Quota
+        const tdQuota = document.createElement('td');
+        if (info && info.five_hour && !info.five_hour.missing) {
+          const fh = info.five_hour;
+          const lw = info.long_window;
+          let html = '<div>5h 剩余 <strong>' + Math.round(fh.remaining_percent) + '%</strong></div>';
+          if (fh.reset_at) {
+            const d = new Date(fh.reset_at);
+            if (!isNaN(d.getTime())) html += '<div class="acct-sub">重置 ' + esc(d.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })) + '</div>';
+          }
+          if (lw && !lw.missing) {
+            html += '<div class="acct-sub">周剩余 ' + Math.round(lw.remaining_percent) + '%</div>';
+          }
+          tdQuota.innerHTML = html;
+        } else {
+          tdQuota.innerHTML = '<span class="muted">暂无额度数据</span>';
+        }
+
+        // Per-account model selector
+        const tdModel = document.createElement('td');
+        const mSel = document.createElement('select');
+        mSel.className = 'model-select';
+        const optDef = document.createElement('option');
+        optDef.value = '';
+        optDef.textContent = '跟随默认 (' + globalModel + ')';
+        mSel.appendChild(optDef);
+        const acctModels = (info && Array.isArray(info.available_models) && info.available_models.length)
+          ? info.available_models
+          : mergedAllModels();
+        const savedModel = (sched.model || '').trim();
+        if (savedModel && !acctModels.includes(savedModel)) {
+          const optSaved = document.createElement('option');
+          optSaved.value = savedModel;
+          optSaved.textContent = savedModel + ' (已存)';
+          mSel.appendChild(optSaved);
+        }
+        acctModels.forEach((mid) => {
+          const opt = document.createElement('option');
+          opt.value = mid;
+          opt.textContent = mid;
+          mSel.appendChild(opt);
+        });
+        mSel.value = savedModel;
+        mSel.onchange = () => {
+          sched.model = mSel.value;
+        };
+        tdModel.appendChild(mSel);
+        const mHint = document.createElement('div');
+        mHint.className = 'acct-sub';
+        mHint.style.marginTop = '4px';
+        mHint.textContent = (info && info.available_models && info.available_models.length)
+          ? ('已拉取 ' + info.available_models.length + ' 个可用模型')
+          : (acctModels.length ? '使用全局模型列表' : '点「拉取模型」获取');
+        tdModel.appendChild(mHint);
+
+        // Times editor
+        const tdTimes = document.createElement('td');
+        const chips = document.createElement('div');
+        chips.className = 'chips';
+        (sched.times || []).forEach((t, ti) => {
+          const sp = document.createElement('span');
+          sp.className = 'chip';
+          sp.textContent = t + ' ';
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.title = '移除';
+          del.onclick = () => {
+            sched.times.splice(ti, 1);
+            renderAccounts();
+            renderTimeline();
+          };
+          sp.appendChild(del);
+          chips.appendChild(sp);
+        });
+        if (sched.times && sched.times.length) {
+          const clrBtn = document.createElement('button');
+          clrBtn.type = 'button';
+          clrBtn.className = 'sm';
+          clrBtn.style.padding = '1px 6px';
+          clrBtn.style.fontSize = '11px';
+          clrBtn.textContent = '清空';
+          clrBtn.onclick = () => {
+            sched.times = [];
+            renderAccounts();
+            renderTimeline();
+          };
+          chips.appendChild(clrBtn);
+        } else {
+          const hint = document.createElement('span');
+          hint.className = 'muted';
+          hint.textContent = '未添加时间';
+          chips.appendChild(hint);
+        }
+        tdTimes.appendChild(chips);
+        const addRow = document.createElement('div');
+        addRow.className = 'input-row';
+        addRow.style.flexWrap = 'wrap';
+        const txtInput = document.createElement('input');
+        txtInput.type = 'text';
+        txtInput.placeholder = '如 06:15 或 06:15,11:20';
+        txtInput.style.minWidth = '140px';
+        txtInput.style.flex = '1';
+        const pickerInput = document.createElement('input');
+        pickerInput.type = 'time';
+        pickerInput.value = '06:30';
+        pickerInput.style.width = '102px';
+        pickerInput.title = '快速选择时间点';
+        pickerInput.onchange = () => {
+          const v = (pickerInput.value || '').trim();
+          if (!v) return;
+          const cur = txtInput.value.trim();
+          txtInput.value = cur ? (cur + ', ' + v) : v;
+        };
+        const doAdd = () => {
+          const raw = txtInput.value.trim() || pickerInput.value.trim();
+          const parsed = parseTimeList(raw);
+          if (parsed.invalid.length) {
+            showNotice('无效时间点：' + parsed.invalid.join(', ') + '（格式应为 HH:MM）', 'error');
+            return;
+          }
+          if (!parsed.valid.length) return;
+          if (!sched.times) sched.times = [];
+          const merged = new Set(sched.times.concat(parsed.valid));
+          sched.times = Array.from(merged).sort();
+          txtInput.value = '';
+          renderAccounts();
+          renderTimeline();
+        };
+        txtInput.onkeydown = (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); doAdd(); }
+        };
+        const tiBtn = document.createElement('button');
+        tiBtn.type = 'button';
+        tiBtn.className = 'sm';
+        tiBtn.textContent = '添加';
+        tiBtn.onclick = doAdd;
+        addRow.appendChild(txtInput);
+        addRow.appendChild(pickerInput);
+        addRow.appendChild(tiBtn);
+        tdTimes.appendChild(addRow);
+
+        // Next fire
+        const tdNext = document.createElement('td');
+        const nextVal = (state.next_planned && state.next_planned[id]) || '';
+        tdNext.innerHTML = nextVal ? '<span class="mono">' + esc(nextVal) + '</span>' : '<span class="muted">--</span>';
+
+        // Actions
+        const tdAct = document.createElement('td');
+        const actDiv = document.createElement('div');
+        actDiv.className = 'actions';
+        const bDry = document.createElement('button');
+        bDry.type = 'button';
+        bDry.className = 'sm';
+        bDry.textContent = '干跑';
+        bDry.onclick = () => triggerOne(id, true, bDry);
+        const bWake = document.createElement('button');
+        bWake.type = 'button';
+        bWake.className = 'sm primary';
+        bWake.textContent = '立即唤醒';
+        bWake.onclick = () => triggerOne(id, false, bWake);
+        const bDel = document.createElement('button');
+        bDel.type = 'button';
+        bDel.className = 'sm danger';
+        bDel.textContent = '删除';
+        bDel.onclick = () => deleteAccount(id);
+        actDiv.appendChild(bDry);
+        actDiv.appendChild(bWake);
+        actDiv.appendChild(bDel);
+        tdAct.appendChild(actDiv);
+
+        tr.appendChild(tdEn);
+        tr.appendChild(tdName);
+        tr.appendChild(tdQuota);
+        tr.appendChild(tdModel);
+        tr.appendChild(tdTimes);
+        tr.appendChild(tdNext);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function statusBadgeHTML(st) {
+      const map = {
+        unknown: ['amber','结果未知'], request_ok:['blue','请求完成'], request_failed:['amber','请求失败'],dry_run_ok:['blue','初检通过'],skipped_duplicate:['amber','已处理'], skipped_binding: ['amber','安全跳过'], skipped_unknown: ['amber','额度未知'],
+        dry_run_ready: ['blue', '干跑可触发'],
+        skipped_active: ['', '跳过(已激活)'],
+        skipped_weekly_low: ['amber', '跳过(周额度低)'],
+        error: ['red', '失败']
+      };
+      const pair = map[st] || ['', st];
+      return '<span class="pill ' + pair[0] + '">' + esc(pair[1]) + '</span>';
+    }
+
+    function renderLogs() {
+      const tbody = $('logsTbody');
+      const logs = state.logs || [];
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;padding:16px;">暂无执行日志</td></tr>';
+        return;
+      }
+      const meta = accountMetaMap();
+      tbody.innerHTML = logs.map((lg) => {
+        return '<tr>' +
+          '<td class="mono">' + esc(lg.time) + '</td>' +
+          '<td title="' + esc(lg.auth_id) + '">' + esc(shortAccountLabel(lg.auth_id, meta[lg.auth_id])) + '</td>' +
+          '<td class="mono">' + esc(lg.slot || '') + '</td>' +
+          '<td>' + statusBadgeHTML(lg.status) + '</td>' +
+          '<td class="mono">' + esc(lg.model || '') + '</td>' +
+          '<td class="mono">' + (lg.duration_ms != null ? lg.duration_ms + 'ms' : '') + '</td>' +
+          '<td>' + esc(lg.message || '') + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function loadState() {
+      try {
+        const res = await apiCall('/state');
+        state = Object.assign(state, res.data);
+        fillFormFromState();
+      } catch (e) {
+        showNotice(e.message || String(e), 'error');
+      }
+    }
+
+    function collectConfigPayload() {
+      const prompts = $('cfgPrompts').value.split('\n').map((s) => s.trim()).filter(Boolean);
+      const mgmtKey = $('cfgMgmtKey').value.trim();
+      const apiKey = $('cfgApiKey').value.trim();
+      const body = {
+        enabled: $('cfgEnabled').checked,
+        management_url: $('cfgMgmtURL').value.trim(),
+        api_base_url: $('cfgApiURL').value.trim(),
+        timezone: $('cfgTimezone').value.trim() || 'Asia/Shanghai',
+        weekdays: (state.config.weekdays || []).slice(),
+        model: getGlobalModel(),
+        jitter_min_minutes: parseInt($('cfgJitterMin').value, 10) || 0,
+        jitter_max_minutes: parseInt($('cfgJitterMax').value, 10) || 0,
+        min_account_gap_minutes: parseInt($('cfgMinGap').value, 10) || 0,
+        only_when_lazy: $('cfgOnlyLazy').checked,
+        min_weekly_percent: parseFloat($('cfgMinWeekly').value) || 0,
+        prompts,
+        accounts: state.config.accounts || {},
+        hidden_accounts: (state.config.hidden_accounts || []).slice()
+      };
+      if (mgmtKey) body.management_key = mgmtKey;
+      if (apiKey) body.api_key = apiKey;
+      return body;
+    }
+
+    async function saveConfig() {
+      const btn = $('btnSave');
+      btn.disabled = true;
+      try {
+        const res = await apiCall('/settings', { method: 'PUT', body: collectConfigPayload() });
+        state.config = res.data.config;
+        state.next_planned = res.data.next_planned || {};
+        $('cfgMgmtKey').value = '';
+        $('cfgApiKey').value = '';
+        fillFormFromState();
+        showNotice('配置已保存（不会补发今天已过去的时间槽）。');
+      } catch (e) {
+        showNotice(e.message || String(e), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function testConnection() {
+      const btn = $('btnTest');
+      btn.disabled = true;
+      const box = $('testResult');
+      box.className = 'test-res';
+      box.innerHTML = '<span class="muted">正在测试连接...</span>';
+      try {
+        const res = await apiCall('/test', {
+          method: 'POST',
+          body: {
+            management_url: $('cfgMgmtURL').value.trim(),
+            management_key: $('cfgMgmtKey').value.trim(),
+            api_base_url: $('cfgApiURL').value.trim(),
+            api_key: $('cfgApiKey').value.trim()
+          }
+        });
+        const d = res.data;
+        const parts = [];
+        if (d.management_ok) {
+          parts.push('<span class="pill blue">管理接口正常 · ' + (d.accounts || []).length + ' 个 Codex 账号' + (d.has_scheduler ? '（已连接调度器）' : '（凭证回退模式）') + '</span>');
+          state.accounts = d.accounts || [];
+          state.has_scheduler = !!d.has_scheduler;
+        } else {
+          parts.push('<span class="pill red">管理接口失败：' + esc(d.management_error || '未知错误') + '</span>');
+        }
+        if (d.api_ok) {
+          parts.push('<span class="pill blue">API 代理正常 · ' + (d.models || []).length + ' 个模型</span>');
+          state.models = d.models || [];
+        } else {
+          if (Array.isArray(d.models) && d.models.length) {
+            state.models = d.models;
+            parts.push('<span class="pill amber">已从账号凭证拉取 ' + d.models.length + ' 个模型（API 代理未通：' + esc(d.api_error || '') + '）</span>');
+          } else {
+            parts.push('<span class="pill red">API 代理失败：' + esc(d.api_error || '未知错误') + '</span>');
+          }
+        }
+        box.innerHTML = parts.join('');
+        renderGlobalModelSelect();
+        renderAccounts();
+        renderTimeline();
+        updateRestoreHiddenBtn();
+      } catch (e) {
+        box.innerHTML = '<span class="pill red">' + esc(e.message || String(e)) + '</span>';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function triggerOne(authID, dryRun, btn) {
+      if (!dryRun && !confirm('确认向以下账号发送真实请求并消耗额度：' + authID + ' 吗？')) return;
+      btn.disabled = true;
+      try {
+        const res = await apiCall('/trigger', { method: 'POST', body: { auth_id: authID, dry_run: dryRun } });
+        const d = res.data;
+        showNotice('[' + (dryRun ? '干跑' : '唤醒') + '] ' + (d.message || d.status), d.status === 'error' ? 'error' : ((d.status.startsWith('skipped') || d.status==='unknown' || d.status==='request_failed') ? 'amber' : ''));
+        await loadState();
+      } catch (e) {
+        showNotice(e.message || String(e), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function clearLogs() {
+      if (!confirm('确定清空所有执行日志？')) return;
+      try {
+        await apiCall('/logs/clear', { method: 'POST' });
+        state.logs = [];
+        renderLogs();
+        showNotice('日志已清空。');
+      } catch (e) {
+        showNotice(e.message || String(e), 'error');
+      }
+    }
+
+    // Wire events
+    $('btnUnlock').onclick = () => {
+      mgmtHeaderKey = $('panelMgmtKey').value.trim();
+      loadState();
+    };
+    $('btnFillCpaKey').onclick = () => {
+      const k = readCpaAuthKey() || mgmtHeaderKey;
+      if (!k) {
+        showNotice('未检测到当前登录的 CPA 管理密钥，请手动输入。', 'amber');
+        return;
+      }
+      $('cfgMgmtKey').value = k;
+      showNotice('已填入当前 CPA 管理密钥（需点击「保存配置」才会写入插件）。');
+    };
+    $('cfgEnabled').onchange = updateStatusBadge;
+    $('btnRefresh').onclick = loadState;
+    $('btnSave').onclick = saveConfig;
+    $('btnTest').onclick = testConnection;
+    $('btnFetchModels').onclick = testConnection;
+    $('btnClearLogs').onclick = clearLogs;
+    $('btnRestoreHidden').onclick = restoreHiddenAccounts;
+    $('btnBatchReplace').onclick = () => applyBatchTimes('replace');
+    $('btnBatchAppend').onclick = () => applyBatchTimes('append');
+    $('batchTimePicker').onchange = () => {
+      const v = ($('batchTimePicker').value || '').trim();
+      if (!v) return;
+      const cur = $('batchCustomTimes').value.trim();
+      $('batchCustomTimes').value = cur ? (cur + ', ' + v) : v;
+    };
+    $('cfgModelSelect').onchange = () => {
+      const isCustom = $('cfgModelSelect').value === '__custom__';
+      $('cfgModelCustom').classList.toggle('hidden', !isCustom);
+      if (isCustom) {
+        $('cfgModelCustom').focus();
+      } else {
+        state.config.model = $('cfgModelSelect').value;
+      }
+      renderAccounts();
+    };
+    $('cfgModelCustom').oninput = () => {
+      if ($('cfgModelSelect').value === '__custom__') {
+        state.config.model = $('cfgModelCustom').value.trim() || 'gpt-5.6-luna';
+        renderAccounts();
+      }
+    };
+    $('btnAddManualAcct').onclick = () => {
+      const id = $('manualAuthID').value.trim();
+      if (!id) return;
+      if (Array.isArray(state.config.hidden_accounts)) {
+        state.config.hidden_accounts = state.config.hidden_accounts.filter((x) => x !== id);
+      }
+      ensureAccountEntry(id);
+      $('manualAuthID').value = '';
+      renderAccounts();
+      renderTimeline();
+      updateRestoreHiddenBtn();
+    };
+
+    // Init
+    if (mgmtHeaderKey) {
+      loadState();
+    } else {
+      $('authCard').classList.remove('hidden');
+      fillFormFromState();
+    }
+  </script>
+</body>
+</html>

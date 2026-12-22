@@ -1,0 +1,18 @@
+# Compiled plugin artifacts
+*.so
+*.so.tmp
+*.h
+dist/
+build/
+
+# Runtime state and secrets
+state.json
+*.bak
+.env
+.env.*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
